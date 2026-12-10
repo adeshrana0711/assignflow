@@ -83,6 +83,17 @@ import BulkUpload from "./pages/student/bulk-upload";
 import "./pages/student/StudentPages.css";
 
 // ======================================================
+// AI INTERVIEW (all roles)
+// ======================================================
+
+import InterviewListPage from "./pages/interview/InterviewListPage";
+import InterviewDetailPage from "./pages/interview/InterviewDetailPage";
+import InterviewCreatePage from "./pages/interview/InterviewCreatePage";
+import StudentInterviewsPage from "./pages/interview/StudentInterviewsPage";
+import StudentInterviewRoomPage from "./pages/interview/StudentInterviewRoomPage";
+import StudentInterviewResultPage from "./pages/interview/StudentInterviewResultPage";
+
+// ======================================================
 // COMPONENTS
 // ======================================================
 
@@ -299,6 +310,24 @@ function AppLayout() {
               </StudentLayout>
             }
           />
+
+          {/* ==================================================
+              AI INTERVIEW
+             ================================================== */}
+
+          <Route path="/professor/interviews" element={<InterviewListPage role="professor" />} />
+          <Route path="/professor/interviews/new" element={<InterviewCreatePage />} />
+          <Route path="/professor/interviews/:id" element={<InterviewDetailPage role="professor" />} />
+
+          <Route path="/hod/interviews" element={<InterviewListPage role="hod" />} />
+          <Route path="/hod/interviews/:id" element={<InterviewDetailPage role="hod" />} />
+
+          <Route path="/admin/interviews" element={<InterviewListPage role="admin" />} />
+          <Route path="/admin/interviews/:id" element={<InterviewDetailPage role="admin" />} />
+
+          <Route path="/student/interviews" element={<StudentLayout><StudentInterviewsPage /></StudentLayout>} />
+          <Route path="/student/interviews/:id/room" element={<StudentLayout><StudentInterviewRoomPage /></StudentLayout>} />
+          <Route path="/student/interviews/:id/result" element={<StudentLayout><StudentInterviewResultPage /></StudentLayout>} />
 
           {/* ==================================================
               UNKNOWN URL

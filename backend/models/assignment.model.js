@@ -2,10 +2,7 @@ import mongoose from "mongoose";
 
 const assignmentSchema = new mongoose.Schema(
   {
-    // ==========================================
     // ASSIGNMENT CREATED BY PROFESSOR
-    // ==========================================
-
     title: {
       type: String,
       required: true,
@@ -23,22 +20,17 @@ const assignmentSchema = new mongoose.Schema(
       required: true,
     },
 
-    // File/question uploaded by professor
+    // question uploaded by professor
     fileUrl: {
       type: String,
       default: "",
     },
 
-    // Professor who created the assignment
     professorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: false,
     },
-
-    // ==========================================
-    // WHO SHOULD RECEIVE THE ASSIGNMENT?
-    // ==========================================
 
     // "department" = all students in department
     // "students" = only selected students
@@ -48,15 +40,12 @@ const assignmentSchema = new mongoose.Schema(
       required: false,
     },
 
-    // Example: "CSE"
-    // Used when assignmentType = "department"
     department: {
       type: String,
       default: "",
       trim: true,
     },
 
-    // Used when assignmentType = "students"
     assignedStudents: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -64,10 +53,7 @@ const assignmentSchema = new mongoose.Schema(
       },
     ],
 
-    // ==========================================
     // DEADLINE
-    // ==========================================
-
     dueDate: {
       type: Date,
       required: false,
@@ -81,9 +67,6 @@ const assignmentSchema = new mongoose.Schema(
     marks: { type: Number, min: 0, default: null },
     parentAssignmentId: { type: mongoose.Schema.Types.ObjectId, ref: "Assignment", default: null },
 
-    // ==========================================
-    // ASSIGNMENT STATUS
-    // ==========================================
 
     status: {
       type: String,
@@ -91,7 +74,7 @@ const assignmentSchema = new mongoose.Schema(
       default: "draft",
     },
 
-    // Student submission and review workflow.
+    // Student submission and review.
     studentId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     reviewerId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     rejectionRemark: { type: String, default: null },

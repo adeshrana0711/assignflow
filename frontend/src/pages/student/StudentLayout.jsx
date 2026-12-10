@@ -151,6 +151,18 @@ export default function StudentLayout({ children }) {
 
 
             <Link
+              to="/student/interviews"
+              className={
+                location.pathname.startsWith("/student/interviews")
+                  ? "active"
+                  : ""
+              }
+            >
+              AI Interviews
+            </Link>
+
+
+            <Link
               to="/student/notifications"
               className={
                 isActive("/student/notifications")

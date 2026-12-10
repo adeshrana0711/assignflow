@@ -14,6 +14,14 @@ import professorRoutes from "./routes/professor.routes.js";
 import hodRoutes from "./routes/hod.routes.js";
 import assignmentRoutes from "./routes/assignment.routes.js";
 
+/* AI Interview routes */
+import interviewProfessorRoutes from "./routes/interview.professor.routes.js";
+import interviewStudentRoutes from "./routes/interview.student.routes.js";
+import {
+  hodInterviewRouter,
+  adminInterviewRouter,
+} from "./routes/interview.overview.routes.js";
+
 const app = express();
 
 
@@ -59,6 +67,18 @@ app.use(
   "/auth",
   authRoutes
 );
+
+
+/* =====================================================
+   AI INTERVIEWS
+   (must stay ABOVE the role routers below, otherwise
+   /api/student catches /api/student/interviews first)
+===================================================== */
+
+app.use("/api/professor/interviews", interviewProfessorRoutes);
+app.use("/api/student/interviews", interviewStudentRoutes);
+app.use("/api/hod/interviews", hodInterviewRouter);
+app.use("/api/admin/interviews", adminInterviewRouter);
 
 
 /* =====================================================

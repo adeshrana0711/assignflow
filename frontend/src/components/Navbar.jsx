@@ -31,6 +31,7 @@ export default function Navbar() {
         links: [
           ["Dashboard", "/professor/dashboard"],
           ["Create Assignment", "/professor/create-assignment"],
+          ["AI Interviews", "/professor/interviews"],
           ["Notifications", "/professor/notifications"],
         ],
       }
@@ -40,6 +41,7 @@ export default function Navbar() {
           home: "/hod/dashboard",
           links: [
             ["Dashboard", "/hod/dashboard"],
+            ["AI Interviews", "/hod/interviews"],
             ["Notifications", "/hod/notifications"],
           ],
         }
@@ -50,6 +52,7 @@ export default function Navbar() {
             ["Dashboard", "/admin/dashboard"],
             ["Departments", "/admin/departments"],
             ["Users", "/admin/users"],
+            ["AI Interviews", "/admin/interviews"],
           ],
         };
 

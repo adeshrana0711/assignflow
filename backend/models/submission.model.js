@@ -2,9 +2,7 @@ import mongoose from "mongoose";
 
 const submissionSchema = new mongoose.Schema(
   {
-    // ==========================================
     // PROFESSOR'S ASSIGNMENT
-    // ==========================================
 
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -12,9 +10,7 @@ const submissionSchema = new mongoose.Schema(
       required: true,
     },
 
-    // ==========================================
     // STUDENT
-    // ==========================================
 
     studentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -22,18 +18,14 @@ const submissionSchema = new mongoose.Schema(
       required: true,
     },
 
-    // ==========================================
     // STUDENT'S COMPLETED FILE
-    // ==========================================
 
     fileUrl: {
       type: String,
       required: true,
     },
 
-    // ==========================================
     // SUBMISSION STATUS
-    // ==========================================
 
     status: {
       type: String,
@@ -58,9 +50,7 @@ const submissionSchema = new mongoose.Schema(
       default: Date.now,
     },
 
-    // ==========================================
     // MARKS AND FEEDBACK
-    // ==========================================
 
     marks: {
       type: Number,
@@ -72,9 +62,7 @@ const submissionSchema = new mongoose.Schema(
       default: "",
     },
 
-    // ==========================================
     // REVIEW HISTORY
-    // ==========================================
 
     history: [
       {

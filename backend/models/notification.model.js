@@ -25,6 +25,7 @@ const notificationSchema = new mongoose.Schema(
         "approved",
         "rejected",
         "forwarded",
+        "interview",
         "general",
       ],
       default: "general",
@@ -42,7 +43,6 @@ const notificationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Index for faster queries
 notificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
 
 export default mongoose.model("Notification", notificationSchema);
