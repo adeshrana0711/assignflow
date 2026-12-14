@@ -18,7 +18,7 @@ function aiErrorMessage(err, fallback) {
   else if (status === 401 || status === 403) msg = "The AI service rejected the API key. Ask the admin to check it.";
   else if (status === 404) msg = "The AI model was not found. Ask the admin to check the model name.";
   else if (err?.name === "APIConnectionTimeoutError") msg = "The AI took too long to reply. Please try again.";
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" || process.env.SHOW_ERROR_DETAILS === "true") {
     msg += ` [${status || err?.name || "error"}: ${String(err?.message || "").slice(0, 160)}]`;
   }
   return msg;
