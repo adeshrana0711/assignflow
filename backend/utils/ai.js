@@ -22,6 +22,23 @@ const extra = () =>
     ? { reasoning_effort: process.env.OPENAI_REASONING_EFFORT }
     : {};
 
+// If the model rejects reasoning_effort (HTTP 400), retry without it and remember.
+let skipReasoning = false;
+async function chat(params) {
+  const c = getClient();
+  const withExtra = skipReasoning ? params : { ...params, ...extra() };
+  try {
+    return await c.chat.completions.create(withExtra);
+  } catch (e) {
+    if (e?.status === 400 && withExtra.reasoning_effort) {
+      skipReasoning = true;
+      console.warn("AI: reasoning_effort rejected, retrying without it:", e.message);
+      return c.chat.completions.create(params);
+    }
+    throw e;
+  }
+}
+
 const getClient = () => {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY not set in .env");
@@ -63,11 +80,7 @@ export async function nextQuestion(iv, transcript, questionNo) {
     },
   ];
 
-  const r = await getClient().chat.completions.create({
-    model: getModel(),
-    messages,
-    ...extra(),
-  });
+  const r = await chat({ model: getModel(), messages });
   const text = r.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error("AI returned an empty question");
   return text;
@@ -98,17 +111,16 @@ Return JSON only: {"score": number 0-100, "feedback": "3-5 sentences", "strength
 
   let raw;
   try {
-    const r = await getClient().chat.completions.create({
+    const r = await chat({
       model: getModel(),
       messages,
       response_format: { type: "json_object" },
-      ...extra(),
     });
     raw = r.choices?.[0]?.message?.content;
   } catch (e) {
     // provider may not support JSON mode -> retry as plain text
     if (e?.status === 400) {
-      const r = await getClient().chat.completions.create({ model: getModel(), messages, ...extra() });
+      const r = await chat({ model: getModel(), messages });
       raw = r.choices?.[0]?.message?.content;
     } else {
       throw e;
