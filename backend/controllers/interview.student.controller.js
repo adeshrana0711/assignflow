@@ -9,6 +9,20 @@ const escapeRegex = (s = "") => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const exactCI = (s) => new RegExp(`^${escapeRegex(String(s).trim())}$`, "i");
 
 const MAX_ANSWER_LENGTH = 3000;
+
+// Turns an AI/provider/DB error into a clear message (details only outside production)
+function aiErrorMessage(err, fallback) {
+  const status = err?.status;
+  let msg = fallback;
+  if (status === 429) msg = "The AI is busy right now (rate limit). Wait a minute and try again.";
+  else if (status === 401 || status === 403) msg = "The AI service rejected the API key. Ask the admin to check it.";
+  else if (status === 404) msg = "The AI model was not found. Ask the admin to check the model name.";
+  else if (err?.name === "APIConnectionTimeoutError") msg = "The AI took too long to reply. Please try again.";
+  if (process.env.NODE_ENV !== "production") {
+    msg += ` [${status || err?.name || "error"}: ${String(err?.message || "").slice(0, 160)}]`;
+  }
+  return msg;
+}
 const VIDEO_FOLDER = "assignflow/interviews";
 
 // Never send the teacher's private AI prompt to the student
@@ -96,8 +110,42 @@ export const getInterview = async (req, res) => {
   }
 };
 
+/* ---------------------------------------------------------
+   Helpers: the interview is driven by the transcript.
+   Question number = number of student answers + 1  (never the
+   number of AI messages, so a duplicate can't make it jump).
+--------------------------------------------------------- */
+const studentCount = (session) => session.transcript.filter((t) => t.role === "student").length;
+const lastEntry = (session) => session.transcript[session.transcript.length - 1];
+
+// Generates the next AI question and saves it ATOMICALLY: if a parallel/duplicate
+// request already added the next entry, nothing is added twice.
+async function pushQuestion(session, interview) {
+  const len = session.transcript.length;
+  const question = await nextQuestion(interview, session.transcript, studentCount(session) + 1);
+
+  const updated = await InterviewSession.findOneAndUpdate(
+    { _id: session._id, status: "in_progress", transcript: { $size: len } },
+    { $push: { transcript: { role: "ai", text: question, at: new Date() } } },
+    { new: true }
+  );
+  if (updated) return { session: updated, question };
+
+  // lost the race -> use whatever the winner saved
+  const fresh = await InterviewSession.findById(session._id);
+  const last = lastEntry(fresh);
+  return { session: fresh, question: last?.role === "ai" ? last.text : question };
+}
+
+const questionPayload = (session, interview, question) => ({
+  sessionId: session._id,
+  question,
+  questionNo: studentCount(session) + 1,
+  total: interview.numQuestions,
+});
+
 // ---------- POST /api/student/interviews/:id/start ----------
-// Returns { sessionId, question }. Safe to call again to resume.
+// Returns { sessionId, question, questionNo, total }. Safe to call again (resume).
 export const startInterview = async (req, res) => {
   try {
     const interview = await getAccessibleInterview(req.user, req.params.id);
@@ -122,7 +170,6 @@ export const startInterview = async (req, res) => {
           studentId: req.user._id,
         });
       } catch (e) {
-        // unique index race (double click): load the one that won
         if (e.code === 11000) {
           session = await InterviewSession.findOne({
             interviewId: interview._id,
@@ -132,43 +179,55 @@ export const startInterview = async (req, res) => {
       }
     }
 
-    const answered = session.transcript.filter((t) => t.role === "student").length;
-
-    // Resume: re-send the last AI question that has no answer yet
-    const last = session.transcript[session.transcript.length - 1];
+    // Resume: a question is already waiting for an answer
+    const last = lastEntry(session);
     if (last?.role === "ai") {
-      return res.json({
-        sessionId: session._id,
-        question: last.text,
-        questionNo: answered + 1,
-        total: interview.numQuestions,
-        resumed: true,
-      });
+      return res.json({ ...questionPayload(session, interview, last.text), resumed: true });
     }
 
-    const question = await nextQuestion(interview, session.transcript, 1);
-    session.transcript.push({ role: "ai", text: question });
-    await session.save();
+    // Empty transcript (first question) OR last answer was saved but the AI failed
+    const r = await pushQuestion(session, interview);
+    return res.json(questionPayload(r.session, interview, r.question));
+  } catch (err) {
+    console.error("Start interview error:", err?.status, err?.message, err);
+    return res.status(502).json({ error: aiErrorMessage(err, "Could not start the interview. Please try again.") });
+  }
+};
 
-    return res.json({
-      sessionId: session._id,
-      question,
-      questionNo: 1,
-      total: interview.numQuestions,
+// ---------- GET /api/student/interviews/sessions/:sid/state ----------
+// Lets the browser re-sync after a timeout / refresh / error.
+export const getSessionState = async (req, res) => {
+  try {
+    const session = await InterviewSession.findOne({
+      _id: req.params.sid,
+      studentId: req.user._id,
+    });
+    if (!session) return res.status(404).json({ error: "Session not found." });
+
+    const interview = await Interview.findById(session.interviewId);
+    const last = lastEntry(session);
+
+    res.json({
+      done: session.status === "completed",
+      question: session.status === "in_progress" && last?.role === "ai" ? last.text : null,
+      awaitingAi: session.status === "in_progress" && last?.role === "student",
+      questionNo: studentCount(session) + 1,
+      total: interview?.numQuestions || 0,
     });
   } catch (err) {
-    console.error("Start interview error:", err);
-    return res.status(502).json({ error: "Could not start the interview. Please try again." });
+    console.error("Session state error:", err);
+    res.status(500).json({ error: "Could not load the interview state." });
   }
 };
 
 // ---------- POST /api/student/interviews/sessions/:sid/answer ----------
+// Body: { text, questionNo }
 export const answer = async (req, res) => {
   try {
     const text = String(req.body.text || "").trim().slice(0, MAX_ANSWER_LENGTH);
-    if (!text) return res.status(400).json({ error: "Answer cannot be empty." });
+    const forQuestion = Number(req.body.questionNo) || 0;
 
-    const session = await InterviewSession.findOne({
+    let session = await InterviewSession.findOne({
       _id: req.params.sid,
       studentId: req.user._id,
     });
@@ -176,20 +235,37 @@ export const answer = async (req, res) => {
       return res.status(400).json({ error: "Invalid or finished session." });
     }
 
-    // Only accept an answer when the AI is waiting for one (blocks double submit)
-    const last = session.transcript[session.transcript.length - 1];
-    if (last?.role !== "ai") {
-      return res.status(409).json({ error: "No question is waiting for an answer." });
-    }
-
     const interview = await Interview.findById(session.interviewId);
     if (!interview) return res.status(404).json({ error: "Interview not found." });
 
-    session.transcript.push({ role: "student", text });
-    const asked = session.transcript.filter((t) => t.role === "ai").length;
+    const last = lastEntry(session);
 
-    // All questions answered -> evaluate and finish
-    if (asked >= interview.numQuestions) {
+    if (last?.role === "ai") {
+      // A question is waiting -> this request must be the answer to THAT question
+      if (!text) return res.status(400).json({ error: "Answer cannot be empty." });
+      if (forQuestion && forQuestion !== studentCount(session) + 1) {
+        return res.status(409).json({ error: "This question has already moved on.", stale: true });
+      }
+
+      const len = session.transcript.length;
+      const updated = await InterviewSession.findOneAndUpdate(
+        { _id: session._id, status: "in_progress", transcript: { $size: len } },
+        { $push: { transcript: { role: "student", text, at: new Date() } } },
+        { new: true }
+      );
+      if (!updated) {
+        return res.status(409).json({ error: "Answer already received.", stale: true });
+      }
+      session = updated;
+    } else if (last?.role !== "student") {
+      return res.status(409).json({ error: "No question is waiting for an answer.", stale: true });
+    }
+    // else: last is the student's answer (AI failed before) -> just retry the AI step
+
+    const answered = studentCount(session);
+
+    // ---- all questions answered -> evaluate and finish ----
+    if (answered >= interview.numQuestions) {
       const result = await evaluate(interview, session.transcript);
       const extra = [
         result.strengths?.length ? `Strengths: ${result.strengths.join("; ")}` : "",
@@ -198,35 +274,36 @@ export const answer = async (req, res) => {
         .filter(Boolean)
         .join("\n");
 
-      session.status = "completed";
-      session.endedAt = new Date();
-      session.aiScore = Math.max(0, Math.min(100, Math.round(Number(result.score) || 0)));
-      session.aiFeedback = [result.feedback, extra].filter(Boolean).join("\n\n");
-      await session.save();
+      const finished = await InterviewSession.findOneAndUpdate(
+        { _id: session._id, status: "in_progress" },
+        {
+          $set: {
+            status: "completed",
+            endedAt: new Date(),
+            aiScore: Math.max(0, Math.min(100, Math.round(Number(result.score) || 0))),
+            aiFeedback: [result.feedback, extra].filter(Boolean).join("\n\n"),
+          },
+        },
+        { new: true }
+      );
 
-      await Notification.create({
-        userId: interview.professorId,
-        message: `${req.user.name} completed the AI interview "${interview.title}"`,
-        type: "general",
-        sender: req.user._id,
-      });
-
+      if (finished) {
+        await Notification.create({
+          userId: interview.professorId,
+          message: `${req.user.name} completed the AI interview "${interview.title}"`,
+          type: "general",
+          sender: req.user._id,
+        });
+      }
       return res.json({ done: true });
     }
 
-    const question = await nextQuestion(interview, session.transcript, asked + 1);
-    session.transcript.push({ role: "ai", text: question });
-    await session.save();
-
-    return res.json({
-      done: false,
-      question,
-      questionNo: asked + 1,
-      total: interview.numQuestions,
-    });
+    // ---- next question ----
+    const r = await pushQuestion(session, interview);
+    return res.json({ done: false, ...questionPayload(r.session, interview, r.question) });
   } catch (err) {
-    console.error("Answer error:", err);
-    return res.status(502).json({ error: "The AI could not respond. Please try again." });
+    console.error("Answer error:", err?.status, err?.message, err);
+    return res.status(502).json({ error: aiErrorMessage(err, "The AI could not respond. Please try again.") });
   }
 };
 

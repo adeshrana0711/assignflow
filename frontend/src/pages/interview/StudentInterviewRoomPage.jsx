@@ -275,6 +275,21 @@ export default function StudentInterviewRoomPage() {
   }
 
   // ---------- submit answer ----------
+  // After a timeout / error the server may already have moved on, so we ask the
+  // server where we are instead of blindly sending the same answer again.
+  const resyncFromServer = async () => {
+    const st = await api(`${API.student}/sessions/${sessionIdRef.current}/state`)
+    if (st.done) {
+      await finishInterview()
+      return true
+    }
+    if (st.question && st.questionNo !== progress.no) {
+      await askQuestion(st.question, st.questionNo, st.total)
+      return true
+    }
+    return false // same question still waiting (or AI step pending): student can retry
+  }
+
   const submitAnswer = async () => {
     const text = answerText.trim()
     if (!text) return
@@ -284,11 +299,16 @@ export default function StudentInterviewRoomPage() {
     try {
       const r = await api(`${API.student}/sessions/${sessionIdRef.current}/answer`, {
         method: 'POST',
-        body: { text },
+        body: { text, questionNo: progress.no },
       })
       if (r.done) await finishInterview()
       else await askQuestion(r.question, r.questionNo, r.total)
     } catch (e) {
+      try {
+        if (await resyncFromServer()) return
+      } catch {
+        /* ignore, show the original error below */
+      }
       setError(e.message)
       setPhase('answering') // answer text is kept, student can retry
     }
