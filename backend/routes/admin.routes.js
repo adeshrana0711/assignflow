@@ -1,10 +1,6 @@
 import express from "express";
 import { protect, adminOnly } from "../middlewares/auth.middleware.js";
-import {
-  getDashboard,
-  getDashboardStats,
-  getAddDepartment,
-  postAddDepartment,
+import {getDashboard,getDashboardStats,getAddDepartment,postAddDepartment,
   getAllDepartments,
   getDepartmentsApi,
   getAllDepartmentsApi,

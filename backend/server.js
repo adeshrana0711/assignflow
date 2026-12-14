@@ -17,39 +17,17 @@ import assignmentRoutes from "./routes/assignment.routes.js";
 /* AI Interview routes */
 import interviewProfessorRoutes from "./routes/interview.professor.routes.js";
 import interviewStudentRoutes from "./routes/interview.student.routes.js";
-import {
-  hodInterviewRouter,
-  adminInterviewRouter,
-} from "./routes/interview.overview.routes.js";
+import { hodInterviewRouter,adminInterviewRouter } from "./routes/interview.overview.routes.js";
 
 const app = express();
 
+connectDB(); /*connect database*/
 
-/* =====================================================
-   DATABASE
-===================================================== */
-
-connectDB();
-
-
-/* =====================================================
-   MIDDLEWARE
-===================================================== */
 
 app.use(express.json());
-
-app.use(
-  express.urlencoded({
-    extended: true,
-  })
-);
-
+app.use(express.urlencoded({extended: true,}));
 app.use(cookieParser());
 
-
-/* =====================================================
-   HEALTH CHECK
-===================================================== */
 
 app.get("/api/health", (req, res) => {
   res.json({
@@ -59,14 +37,7 @@ app.get("/api/health", (req, res) => {
 });
 
 
-/* =====================================================
-   AUTH
-===================================================== */
-
-app.use(
-  "/auth",
-  authRoutes
-);
+app.use("/auth",authRoutes);
 
 
 /* =====================================================
@@ -81,64 +52,20 @@ app.use("/api/hod/interviews", hodInterviewRouter);
 app.use("/api/admin/interviews", adminInterviewRouter);
 
 
-/* =====================================================
-   ADMIN
-===================================================== */
+app.use("/api/admin",adminRoutes); /*admin routes*/
 
-app.use(
-  "/api/admin",
-  adminRoutes
-);
-
-app.use(
-  "/api/admin/users",
-  userRoutes
-);
+app.use( "/api/admin/users",userRoutes);
 
 
-/* =====================================================
-   STUDENT
-===================================================== */
-
-app.use(
-  "/api/student",
-  studentRoutes
-);
+app.use("/api/student",studentRoutes); /*student */
 
 
-/* =====================================================
-   PROFESSOR
-===================================================== */
+app.use("/api/professor",professorRoutes); /* professor */
 
-app.use(
-  "/api/professor",
-  professorRoutes
-);
+app.use("/api/hod",hodRoutes); /* Hod */
 
+app.use("/api/assignments",assignmentRoutes); /* assignments */
 
-/* =====================================================
-   HOD
-===================================================== */
-
-app.use(
-  "/api/hod",
-  hodRoutes
-);
-
-
-/* =====================================================
-   ASSIGNMENTS
-===================================================== */
-
-app.use(
-  "/api/assignments",
-  assignmentRoutes
-);
-
-
-/* =====================================================
-   API 404 HANDLER
-===================================================== */
 
 app.use("/api", (req, res) => {
   res.status(404).json({
@@ -147,10 +74,6 @@ app.use("/api", (req, res) => {
   });
 });
 
-
-/* =====================================================
-   LOCAL SERVER
-===================================================== */
 
 if (process.env.NODE_ENV !== "production") {
   const PORT = process.env.PORT || 5000;
@@ -162,9 +85,5 @@ if (process.env.NODE_ENV !== "production") {
   });
 }
 
-
-/* =====================================================
-   VERCEL
-===================================================== */
 
 export default app;

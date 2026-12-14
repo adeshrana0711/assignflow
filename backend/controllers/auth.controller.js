@@ -5,12 +5,11 @@ import jwt from "jsonwebtoken";
 
 export const login = async (req, res) => {
   const { email, password } = req.body;
-  const expectsJson =
-    req.headers.accept?.includes("application/json") ||
-    req.headers["x-requested-with"] === "XMLHttpRequest";
+  const expectsJson = req.headers.accept?.includes("application/json") || req.headers["x-requested-with"] === "XMLHttpRequest";
   const sendLoginError = (message) => res.status(401).json({ error: message });
 
   // --- 1. Try Admin First ---
+  
   const admin = await Admin.findOne({ email });
   if (admin) {
     const match = await bcrypt.compare(password, admin.password);
