@@ -14,17 +14,32 @@ export const PAGE = {
   admin: '/admin/interviews',
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
-    method,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+export async function api(path, { method = 'GET', body, timeoutMs = 70000 } = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+  let res
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'include',
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch (e) {
+    throw new Error(
+      e.name === 'AbortError'
+        ? 'The server took too long to respond. Please try again.'
+        : 'Network error. Check your connection and try again.'
+    )
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (res.status === 401) {
     window.location.href = '/login'

@@ -55,6 +55,7 @@ export default function StudentInterviewRoomPage() {
   const [interim, setInterim] = useState('')
   const [listening, setListening] = useState(false)
   const [uploadPct, setUploadPct] = useState(0)
+  const [slow, setSlow] = useState(false)
 
   const videoRef = useRef(null)
   const streamRef = useRef(null)
@@ -90,6 +91,14 @@ export default function StudentInterviewRoomPage() {
       streamRef.current?.getTracks().forEach((t) => t.stop())
     }
   }, [])
+
+  // show a hint if the AI is slow to answer
+  useEffect(() => {
+    setSlow(false)
+    if (phase !== 'starting' && phase !== 'submitting' && phase !== 'finishing') return undefined
+    const t = setTimeout(() => setSlow(true), 8000)
+    return () => clearTimeout(t)
+  }, [phase])
 
   // warn before leaving mid-interview
   useEffect(() => {
@@ -355,7 +364,12 @@ export default function StudentInterviewRoomPage() {
                 </>
               )}
 
-              {phase === 'starting' && <p className="iv-status">Starting camera and preparing your first question...</p>}
+              {phase === 'starting' && (
+                <p className="iv-status">
+                  Starting camera and preparing your first question...
+                  {slow && ' The AI is taking longer than usual, please wait a little more.'}
+                </p>
+              )}
 
               {inInterview && (
                 <>
@@ -405,7 +419,12 @@ export default function StudentInterviewRoomPage() {
                 </>
               )}
 
-              {phase === 'finishing' && <p className="iv-status">Interview complete. Evaluating and saving your recording...</p>}
+              {phase === 'finishing' && (
+                <p className="iv-status">
+                  Interview complete. Evaluating and saving your recording...
+                  {slow && ' This can take up to a minute.'}
+                </p>
+              )}
 
               {phase === 'uploading' && (
                 <div>
